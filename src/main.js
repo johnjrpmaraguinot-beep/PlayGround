@@ -51,8 +51,14 @@ function createState(family) {
     prestige: family.prestige,
     lastMomentDay: 0,
     trips: [],
+    playMode: 'single',
     gender: 'woman',
     career: 'Entrepreneur',
+    relationship: 'single',
+    partnerName: '',
+    children: [],
+    personWardrobes: {},
+    selectedPersonIndex: 0,
     inventory: { houses: [], cars: [], boats: [], planes: [], helicopters: [], clothes: [], accessories: [] },
     wardrobe: 'evening',
     clothingState: 'towel',
@@ -102,6 +108,8 @@ function hydrateFromSave() {
         inventory: { ...defaults.inventory, ...(saved.inventory || {}) },
         employees: saved.employees || [],
         fleet: saved.fleet || [],
+        children: saved.children || [],
+        personWardrobes: { ...defaults.personWardrobes, ...(saved.personWardrobes || {}) },
         research: { ...defaults.research, ...(saved.research || {}) },
       };
     }
@@ -137,7 +145,38 @@ function state() {
 }
 
 function family() {
-  return familyById(activeId);
+  const base = familyById(activeId);
+  const s = state();
+  const playerName = s.gender === 'woman' ? 'Eleanor' : 'Edward';
+  const female = s.gender === 'woman';
+  const selectedIndex = Math.max(0, Number(s.selectedPersonIndex || 0));
+  const personal = s.personWardrobes?.[String(selectedIndex)] || {};
+  const worn = personal.wardrobe || s.wardrobe || (female ? 'evening' : 'suit');
+  const playerStyle = worn === 'bra' ? 'bra' : worn === 'towel' ? 'towel' : worn === 'underwear' ? 'underwear' : 'tailored';
+  const player = {
+    name: playerName,
+    age: 28,
+    gender: s.gender,
+    role: s.career || 'Entrepreneur',
+    outfit: worn === 'casual' ? 'Private casual' : worn === 'evening' ? 'Evening couture' : worn === 'towel' ? 'Wrapped towel' : worn === 'bra' ? 'Bra & panties' : worn === 'underwear' ? 'Underwear' : 'Dinner suit',
+    hair: female ? '#5a3a2c' : '#302720',
+    skin: '#d3a27f',
+    top: female ? (worn === 'bra' ? '#b68b84' : '#b08a70') : '#29343a',
+    bottom: female ? '#5f3f47' : '#20282d',
+    style: playerStyle,
+  };
+  const children = (s.children || []).map((child) => ({
+    ...child,
+    outfit: child.outfit || 'Soft heirloom knit',
+    style: child.style || 'child',
+  }));
+
+  return {
+    ...base,
+    members: [player, ...children],
+    selectedPersonIndex: selectedIndex,
+    personWardrobes: s.personWardrobes || {},
+  };
 }
 
 /* ── Formatting helpers ──────────────────────────────────── */
@@ -238,10 +277,13 @@ function initSelection() {
   renderPicker();
   const setupGender = $('gender-select');
   const setupCareer = $('career-select');
+  const setupMode = $('playmode-select');
   if (setupGender) setupGender.value = state().gender || 'woman';
   if (setupCareer) setupCareer.value = state().career || 'Entrepreneur';
-  setupGender?.addEventListener('change', () => { state().gender = setupGender.value; saveGame(); });
+  if (setupMode) setupMode.value = state().playMode || 'single';
+  setupGender?.addEventListener('change', () => { state().gender = setupGender.value; saveGame(); world.setFamily(family(), 'select', false); });
   setupCareer?.addEventListener('change', () => { state().career = setupCareer.value; saveGame(); });
+  setupMode?.addEventListener('change', () => { state().playMode = setupMode.value; saveGame(); });
   const f = family();
   $('enter-btn').innerHTML = enterLabel(f);
   $('preview-label').innerHTML = `<span class="preview-index">${f.order}</span><span class="preview-copy"><b>${f.house.name}</b><small>${f.house.location}</small></span>`;
@@ -453,7 +495,13 @@ function bindPanelActions(view) {
     toast('Added to the collection',title,'✦');
   }));
 
-  body.querySelectorAll('[data-wear]').forEach((btn)=>btn.addEventListener('click',()=>{ const s=state(); s.wardrobe=btn.dataset.wear; s.clothingState=btn.dataset.wear==='towel'?'towel':btn.dataset.wear==='bra'?'bra':btn.dataset.wear==='underwear'?'underwear':'dressed'; saveGame(); renderPanelBody(view); toast('Wardrobe changed',btn.textContent,'◈'); }));
+  body.querySelectorAll('[data-wear]').forEach((btn)=>btn.addEventListener('click',()=>{ const s=state(); const key=String(s.selectedPersonIndex||0); s.personWardrobes[key]={wardrobe:btn.dataset.wear,clothingState:btn.dataset.wear==='towel'?'towel':btn.dataset.wear==='bra'?'bra':btn.dataset.wear==='underwear'?'underwear':'dressed'}; s.wardrobe=btn.dataset.wear; s.clothingState=s.personWardrobes[key].clothingState; saveGame(); world.setFamily(family(),'home',false); renderPanelBody(view); toast('Wardrobe changed',btn.textContent,'◈'); }));
+
+  body.querySelectorAll('[data-select-person]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();s.selectedPersonIndex=Number(btn.dataset.selectPerson)||0;const personal=s.personWardrobes[String(s.selectedPersonIndex)]||{};if(personal.wardrobe){s.wardrobe=personal.wardrobe;s.clothingState=personal.clothingState||'dressed';}saveGame();renderPanelBody(view);world.setFamily(family(),'home',false);toast('Person selected',btn.dataset.personName||'Selected household member','◇');}));
+
+  body.querySelectorAll('[data-relationship]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();const stage=btn.dataset.relationship;if(s.playMode==='family')return;const stages=['single','dating','proposal','married','birth'];const current=stages.indexOf(s.relationship||'single');const next=stages.indexOf(stage);if(next===-1||next>current+1){toast('Progress one stage at a time','Dating → Proposal → Marriage → Birth','♡');return;}if(stage==='dating'){s.relationship='dating';s.partnerName=s.partnerName||'Alex Morgan';}if(stage==='proposal'){if(s.relationship!=='dating')return toast('Start dating first','A proposal comes after dating.','♡');s.relationship='proposal';}if(stage==='married'){if(s.relationship!=='proposal')return toast('Proposal required','A marriage follows the proposal stage.','♡');s.relationship='married';}if(stage==='birth'){if(s.relationship!=='married')return toast('Marriage required','A child comes after marriage.','♡');s.relationship='birth';}saveGame();renderPanelBody(view);toast(stage==='birth'?'Family member added':`Relationship: ${stage}`,stage==='birth'?`${btn.dataset.babyName||'Your child'} joined the household`:'The next chapter begins','♡');}));
+
+  body.querySelectorAll('[data-baby-gender]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();if(s.relationship!=='married')return toast('Marriage required','Get married before adding a child.','♡');const gender=btn.dataset.babyGender==='girl'?'woman':'man';const name=gender==='woman'?'Amelia':'Henry';s.children.push({name,age:0,gender,role:'Newborn',outfit:'Soft heirloom knit',top:gender==='woman'?'#d8a7a5':'#7fa1a8',bottom:gender==='woman'?'#a56f78':'#506c73',skin:'#d0a07a',hair:'#6a4a35',style:'child'});s.relationship='birth';saveGame();renderPanelBody(view);world.setFamily(family(),'home',false);toast('A baby has arrived',`${name} · ${gender==='woman'?'Girl':'Boy'} · added to the household`,'♡');}));
 
   body.querySelectorAll('[data-employee]').forEach((btn)=>btn.addEventListener('click',()=>{ const s=state(); const pay=Number(btn.dataset.pay); if(s.cash<pay){toast('Payroll not covered','Collect income before hiring.','◷');return;} s.cash-=pay; s.employees.push({name:btn.dataset.employee,pay}); saveGame();renderHUD();renderPanelBody(view);toast('Employee hired',btn.dataset.employee,'+'); }));
   body.querySelectorAll('[data-layoff]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();s.employees=s.employees.filter(e=>e.name!==btn.dataset.layoff);saveGame();renderPanelBody(view);toast('Employee laid off',btn.dataset.layoff,'−');}));
@@ -626,6 +674,18 @@ function familyPanel(f, s) {
       <div class="section-head"><h3>${f.familyName}</h3><p>${f.tagline}</p></div>
       <p style="margin:0 0 17px;max-width:720px;font-family:'Cormorant',serif;font-size:21px;line-height:1.35;color:rgba(243,235,221,.72)">${f.intro}</p>
       <div class="member-grid">${f.members.map(memberCard).join('')}</div>
+    </section>
+    <section class="panel-section">
+      <div class="section-head"><h3>Relationship</h3><p>${s.relationship === 'birth' ? 'Married · child added' : s.relationship === 'married' ? 'Married' : s.relationship === 'proposal' ? 'Proposal accepted' : s.relationship === 'dating' ? 'Dating' : 'Single'}</p></div>
+      <div class="relationship-progress">
+        ${[['dating','Dating'],['proposal','Proposal'],['married','Marriage'],['birth','Birth']].map(([stage,label]) => {
+          const stages=['single','dating','proposal','married','birth'];
+          const current=stages.indexOf(s.relationship||'single');
+          const reached=stages.indexOf(stage)<=current;
+          return `<span class="relationship-step ${reached?'reached':''}">${label}</span>`;
+        }).join('')}
+      </div>
+      ${s.relationship==='married' ? `<div class="asset-list"><article class="asset-item"><div class="asset-copy"><small>NEWBORN</small><b>Choose a baby gender</b><p>The child becomes a persisted household member.</p></div><button class="btn btn-quiet small" data-baby-gender="boy">Boy</button><button class="btn btn-quiet small" data-baby-gender="girl">Girl</button></article></div>` : ''}
     </section>
     <section class="panel-section split">
       <div class="panel-card warm">

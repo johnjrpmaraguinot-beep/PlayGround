@@ -954,8 +954,8 @@ function buildUltraHouse(root, family, palette, anim) {
     [3.2, 0.2, 9.0, 0.65, 'Felix'],
   ];
   spots.forEach(([x, y, z, ry, name], i) => {
-    const memberIndex = family.members.findIndex((m) => m.name === name);
-    if (memberIndex < 0) return;
+    const memberIndex = i < family.members.length ? i : family.members.findIndex((m) => m.name === name);
+    if (memberIndex < 0 || !family.members[memberIndex]) return;
     const p = buildPerson(family.members[memberIndex], memberIndex, family.accent);
     p.position.set(x, y, z);
     p.rotation.y = ry;
@@ -1065,9 +1065,9 @@ function buildRichHouse(root, family, palette, anim) {
     [9.1, 0.2, 8.55, 0.55, 'Ivy'],
     [-3.0, 0.2, 4.9, 0.1, 'Leo'],
   ];
-  spots.forEach(([x, y, z, ry, name]) => {
-    const memberIndex = family.members.findIndex((m) => m.name === name);
-    if (memberIndex < 0) return;
+  spots.forEach(([x, y, z, ry, name], i) => {
+    const memberIndex = i < family.members.length ? i : family.members.findIndex((m) => m.name === name);
+    if (memberIndex < 0 || !family.members[memberIndex]) return;
     const p = buildPerson(family.members[memberIndex], memberIndex, family.accent);
     p.position.set(x, y, z);
     p.rotation.y = ry;
@@ -1227,9 +1227,9 @@ function buildAverageHouse(root, family, palette, anim) {
     [-2.6, 0.4, 5.2, 0.5, 'Maya'],
     [1.9, 0.4, 5.4, -0.3, 'Sam'],
   ];
-  spots.forEach(([x, y, z, ry, name]) => {
-    const memberIndex = family.members.findIndex((m) => m.name === name);
-    if (memberIndex < 0) return;
+  spots.forEach(([x, y, z, ry, name], i) => {
+    const memberIndex = i < family.members.length ? i : family.members.findIndex((m) => m.name === name);
+    if (memberIndex < 0 || !family.members[memberIndex]) return;
     const p = buildPerson(family.members[memberIndex], memberIndex, family.accent);
     p.position.set(x, y, z);
     p.rotation.y = ry;
