@@ -42,6 +42,17 @@
 
             <div id="family-picker" class="family-picker" role="list"></div>
 
+            <div class="character-setup" aria-label="Character and career setup">
+              <label>Character
+                <select id="gender-select"><option value="woman">Girl</option><option value="man">Boy</option></select>
+              </label>
+              <label>Career
+                <select id="career-select">
+                  <option>Entrepreneur</option><option>Law</option><option>Politics</option><option>Finance</option><option>Technology</option><option>Medicine</option><option>Arts</option>
+                </select>
+              </label>
+            </div>
+
             <div class="select-actions">
               <button id="enter-btn" class="btn btn-gold">Enter this life <span class="btn-arrow">→</span></button>
               <button id="resume-btn" class="btn btn-quiet hidden">Resume saved story</button>
@@ -134,6 +145,12 @@
           <button class="dock-item" data-view="ledger">
             <span class="dock-icon" data-icon="book"></span><span>Ledger</span>
           </button>
+          <button class="dock-item" data-view="shopping"><span class="dock-icon" data-icon="diamond"></span><span>Shop</span></button>
+          <button class="dock-item" data-view="wardrobe"><span class="dock-icon" data-icon="users"></span><span>Wardrobe</span></button>
+          <button class="dock-item" data-view="employees"><span class="dock-icon" data-icon="users"></span><span>Staff</span></button>
+          <button class="dock-item" data-view="fleet"><span class="dock-icon" data-icon="plane"></span><span>Fleet</span></button>
+          <button class="dock-item" data-view="manufacturing"><span class="dock-icon" data-icon="gear"></span><span>Make</span></button>
+          <button class="dock-item" data-view="science"><span class="dock-icon" data-icon="star"></span><span>Science</span></button>
         </nav>
       </div>
 

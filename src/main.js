@@ -51,6 +51,15 @@ function createState(family) {
     prestige: family.prestige,
     lastMomentDay: 0,
     trips: [],
+    gender: 'woman',
+    career: 'Entrepreneur',
+    inventory: { houses: [], cars: [], boats: [], planes: [], helicopters: [], clothes: [], accessories: [] },
+    wardrobe: 'evening',
+    clothingState: 'towel',
+    employees: [],
+    fleet: [],
+    manufacturing: 'none',
+    research: { level: 0, projects: [] },
     history: [
       {
         day: 1,
@@ -84,7 +93,17 @@ function hydrateFromSave() {
   FAMILIES.forEach((f) => {
     const saved = saveData.states?.[f.id];
     if (saved) {
-      states[f.id] = { ...createState(f), ...saved, trips: saved.trips || [], history: saved.history || [] };
+      const defaults = createState(f);
+      states[f.id] = {
+        ...defaults,
+        ...saved,
+        trips: saved.trips || [],
+        history: saved.history || [],
+        inventory: { ...defaults.inventory, ...(saved.inventory || {}) },
+        employees: saved.employees || [],
+        fleet: saved.fleet || [],
+        research: { ...defaults.research, ...(saved.research || {}) },
+      };
     }
   });
   if (saveData.started) {
@@ -217,6 +236,12 @@ function previewFamily(id) {
 function initSelection() {
   hydrateFromSave();
   renderPicker();
+  const setupGender = $('gender-select');
+  const setupCareer = $('career-select');
+  if (setupGender) setupGender.value = state().gender || 'woman';
+  if (setupCareer) setupCareer.value = state().career || 'Entrepreneur';
+  setupGender?.addEventListener('change', () => { state().gender = setupGender.value; saveGame(); });
+  setupCareer?.addEventListener('change', () => { state().career = setupCareer.value; saveGame(); });
   const f = family();
   $('enter-btn').innerHTML = enterLabel(f);
   $('preview-label').innerHTML = `<span class="preview-index">${f.order}</span><span class="preview-copy"><b>${f.house.name}</b><small>${f.house.location}</small></span>`;
@@ -354,6 +379,12 @@ const PANEL_META = {
   assets: { kicker: 'THE PORTFOLIO', title: 'Everything, preselected', subtitle: 'A complete life, chosen for this family.' },
   travel: { kicker: 'THE GETAWAY', title: 'Where to next?', subtitle: 'Ten cities. Three ways to arrive.' },
   ledger: { kicker: 'THE BOOKS', title: 'Quietly managed', subtitle: 'Income, work and the cost of a life.' },
+  shopping: { kicker: 'PRIVATE SHOPPING', title: 'The collection', subtitle: 'Homes, vehicles and personal pieces.' },
+  wardrobe: { kicker: 'WARDROBE', title: 'What to wear', subtitle: 'Clothes and a considered state of dress.' },
+  employees: { kicker: 'THE HOUSEHOLD TEAM', title: 'People in your orbit', subtitle: 'Hire, pay and manage trusted staff.' },
+  fleet: { kicker: 'THE FLEET', title: 'Move beautifully', subtitle: 'Add or retire vehicles and aircraft.' },
+  manufacturing: { kicker: 'THE WORKSHOP', title: 'Make something lasting', subtitle: 'Choose a craft or product line.' },
+  science: { kicker: 'THE OBSERVATORY', title: 'Beyond the estate', subtitle: 'Research and space exploration.' },
 };
 
 function openPanel(view = 'estate') {
@@ -391,6 +422,12 @@ function renderPanelBody(view) {
   if (view === 'assets') body.innerHTML = assetsPanel(f, s);
   if (view === 'travel') body.innerHTML = travelPanel(f, s);
   if (view === 'ledger') body.innerHTML = ledgerPanel(f, s);
+  if (view === 'shopping') body.innerHTML = shoppingPanel(f, s);
+  if (view === 'wardrobe') body.innerHTML = wardrobePanel(f, s);
+  if (view === 'employees') body.innerHTML = employeesPanel(f, s);
+  if (view === 'fleet') body.innerHTML = fleetPanel(f, s);
+  if (view === 'manufacturing') body.innerHTML = manufacturingPanel(f, s);
+  if (view === 'science') body.innerHTML = sciencePanel(f, s);
   hydrateIcons(body);
   bindPanelActions(view);
 }
@@ -405,6 +442,28 @@ function bindPanelActions(view) {
 
   const endDay = body.querySelector('#panel-end-day');
   if (endDay) endDay.addEventListener('click', advanceDay);
+
+  body.querySelectorAll('[data-buy]').forEach((btn) => btn.addEventListener('click', () => {
+    const s = state(); const [kind,title] = btn.dataset.buy.split(':');
+    const price = Number(btn.closest('.asset-item').querySelector('p')?.textContent.replace(/[^0-9]/g,'')) || 0;
+    if (!s.inventory[kind]) s.inventory[kind] = [];
+    if (s.inventory[kind].includes(title)) return;
+    if (s.cash < price) { toast('Insufficient funds','Choose a day to collect more income.','◷'); return; }
+    s.cash -= price; s.inventory[kind].push(title); saveGame(); renderHUD(); renderPanelBody(view);
+    toast('Added to the collection',title,'✦');
+  }));
+
+  body.querySelectorAll('[data-wear]').forEach((btn)=>btn.addEventListener('click',()=>{ const s=state(); s.wardrobe=btn.dataset.wear; s.clothingState=btn.dataset.wear==='towel'?'towel':btn.dataset.wear==='bra'?'bra':btn.dataset.wear==='underwear'?'underwear':'dressed'; saveGame(); renderPanelBody(view); toast('Wardrobe changed',btn.textContent,'◈'); }));
+
+  body.querySelectorAll('[data-employee]').forEach((btn)=>btn.addEventListener('click',()=>{ const s=state(); const pay=Number(btn.dataset.pay); if(s.cash<pay){toast('Payroll not covered','Collect income before hiring.','◷');return;} s.cash-=pay; s.employees.push({name:btn.dataset.employee,pay}); saveGame();renderHUD();renderPanelBody(view);toast('Employee hired',btn.dataset.employee,'+'); }));
+  body.querySelectorAll('[data-layoff]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();s.employees=s.employees.filter(e=>e.name!==btn.dataset.layoff);saveGame();renderPanelBody(view);toast('Employee laid off',btn.dataset.layoff,'−');}));
+
+  body.querySelectorAll('[data-fleet]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();const price=Number(btn.dataset.fleetPrice);if(s.cash<price){toast('Insufficient funds','Choose a day to collect more income.','◷');return;}if(s.fleet.some(x=>x.name===btn.dataset.fleet))return;s.cash-=price;s.fleet.push({name:btn.dataset.fleet});saveGame();renderHUD();renderPanelBody(view);toast('Fleet expanded',btn.dataset.fleet,'✦');}));
+  body.querySelectorAll('[data-retire]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();s.fleet=s.fleet.filter(x=>x.name!==btn.dataset.retire);saveGame();renderPanelBody(view);toast('Fleet vehicle retired',btn.dataset.retire,'−');}));
+
+  body.querySelectorAll('[data-manufacture]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();const price=Number(btn.dataset.manufacturePrice);if(s.cash<price){toast('Insufficient funds','Choose a day to collect more income.','◷');return;}s.cash-=price;s.manufacturing=btn.dataset.manufacture;saveGame();renderHUD();renderPanelBody(view);toast('Production line selected',btn.closest('.asset-item').querySelector('b').textContent,'⚙');}));
+
+  body.querySelectorAll('[data-research]').forEach((btn)=>btn.addEventListener('click',()=>{const s=state();const price=Number(btn.dataset.researchPrice);if(s.cash<price){toast('Insufficient funds','Choose a day to collect more income.','◷');return;}if(s.research.projects.includes(btn.dataset.research))return;s.cash-=price;s.research.projects.push(btn.dataset.research);s.research.level=Math.min(10,s.research.level+1);saveGame();renderHUD();renderPanelBody(view);toast('Research funded',btn.dataset.research,'✦');}));
 
   if (view === 'travel') {
     body.querySelectorAll('[data-destination]').forEach((btn) => {
@@ -445,6 +504,48 @@ function bindPanelActions(view) {
       });
     }
   }
+}
+
+function managementCard(label, title, price, key, owned = false) {
+  return `<article class="asset-item"><div class="asset-copy"><small>${label}</small><b>${title}</b><p>${owned ? 'Owned' : price ? formatMoney(price) : 'Included'}</p></div><button class="btn btn-quiet small" data-buy="${key}" ${owned ? 'disabled' : ''}>${owned ? 'Owned' : price ? 'Purchase' : 'Choose'}</button></article>`;
+}
+
+function shoppingPanel(f, s) {
+  const items = [
+    ['PROPERTY','Casa Marée','9800000','houses'],['PROPERTY','Alpine Chalet','6200000','houses'],
+    ['CAR','Midnight Grand Touring','420000','cars'],['CAR','Electric Roadster','180000','cars'],
+    ['BOAT','Riviera 72','2850000','boats'],['PLANE','Long-Range Jet','8200000','planes'],
+    ['HELICOPTER','Executive Heli','3500000','helicopters'],['CLOTHING','Bespoke Evening Set','42000','clothes'],
+    ['CLOTHING','Atelier Weekend Wardrobe','18500','clothes'],['ACCESSORY','Diamond Watch','260000','accessories']
+  ];
+  return `<section class="panel-section"><div class="section-head"><h3>Private collection</h3><p>Available funds · ${formatMoney(s.cash)}</p></div><div class="asset-list">${items.map((x) => managementCard(x[0],x[1],Number(x[2]),`${x[3]}:${x[1]}`,s.inventory?.[x[3]]?.includes(x[1]))).join('')}</div></section>`;
+}
+
+function wardrobePanel(f, s) {
+  const female = s.gender === 'woman';
+  const outfits = female ? [['evening','Evening couture'],['casual','Private casual'],['bra','Bra & panties'],['towel','Wrapped towel']] : [['suit','Dinner suit'],['casual','Private casual'],['underwear','Underwear'],['towel','Towel']];
+  const stateLabel = female ? 'Bra/panties or wrapped towel' : 'Underwear or topless with wrapped towel';
+  return `<section class="panel-section"><div class="section-head"><h3>${s.gender === 'woman' ? 'Her wardrobe' : 'His wardrobe'}</h3><p>${stateLabel}</p></div><div class="asset-list">${outfits.map((x) => `<article class="asset-item"><div class="asset-copy"><small>WARDROBE STATE</small><b>${x[1]}</b><p>${s.wardrobe === x[0] ? 'Currently worn' : 'Ready to wear'}</p></div><button class="btn btn-quiet small" data-wear="${x[0]}" ${s.wardrobe === x[0] ? 'disabled' : ''}>Wear</button></article>`).join('')}</div></section>`;
+}
+
+function employeesPanel(f, s) {
+  const roles = [['Estate Manager',28000],['Chef',22000],['Security Lead',26000],['Housekeeper',18000],['Pilot',32000]];
+  return `<section class="panel-section"><div class="section-head"><h3>Staff registry</h3><p>${s.employees.length} employed · Payroll ${formatMoney(s.employees.reduce((n,e)=>n+(e.pay||0),0))}</p></div><div class="asset-list">${roles.map(([title,pay]) => {const emp=s.employees.find(e=>e.name===title);return `<article class="asset-item"><div class="asset-copy"><small>${emp?'EMPLOYED':'AVAILABLE'}</small><b>${title}</b><p>${formatMoney(pay)} per day</p></div><button class="btn btn-quiet small" data-employee="${title}" data-pay="${pay}" ${emp?'disabled':''}>${emp?'Hired':'Hire'}</button>${emp?`<button class="btn btn-quiet small" data-layoff="${title}">Lay off</button>`:''}</article>`}).join('')}</div></section>`;
+}
+
+function fleetPanel(f, s) {
+  const fleet = [['car','Grand Touring',420000],['boat','Riviera 72',2850000],['plane','Long-Range Jet',8200000],['heli','Executive Heli',3500000]];
+  return `<section class="panel-section"><div class="section-head"><h3>Transport fleet</h3><p>${s.fleet.length} active vehicles</p></div><div class="asset-list">${fleet.map(([key,title,price])=>{const owned=s.fleet.some(x=>x.name===title);return `<article class="asset-item"><div class="asset-copy"><small>${key.toUpperCase()}</small><b>${title}</b><p>${owned?'In the fleet':formatMoney(price)}</p></div><button class="btn btn-quiet small" data-fleet="${title}" data-fleet-price="${price}" ${owned?'disabled':''}>Add</button>${owned?`<button class="btn btn-quiet small" data-retire="${title}">Retire</button>`:''}</article>`}).join('')}</div></section>`;
+}
+
+function manufacturingPanel(f, s) {
+  const lines=[['none','No production line',0],['fashion','Fashion atelier',450000],['electric','Electric vehicles',2400000],['perfume','Perfume house',180000],['space','Space components',5000000]];
+  return `<section class="panel-section"><div class="section-head"><h3>Production</h3><p>Current: ${lines.find(x=>x[0]===s.manufacturing)?.[1]||'None'}</p></div><div class="asset-list">${lines.map(([key,title,price])=>`<article class="asset-item"><div class="asset-copy"><small>MANUFACTURING</small><b>${title}</b><p>${price?formatMoney(price):'No capital cost'}</p></div><button class="btn btn-quiet small" data-manufacture="${key}" data-manufacture-price="${price}" ${s.manufacturing===key?'disabled':''}>${s.manufacturing===key?'Active':'Choose'}</button></article>`).join('')}</div></section>`;
+}
+
+function sciencePanel(f, s) {
+  const projects=[['Satellite station',3500000],['Lunar laboratory',12000000],['Ocean observatory',2200000],['Deep-space telescope',7500000]];
+  return `<section class="panel-section"><div class="section-head"><h3>Research level ${s.research.level}</h3><p>${s.research.projects.length} active projects</p></div><div class="asset-list">${projects.map(([title,price])=>{const owned=s.research.projects.includes(title);return `<article class="asset-item"><div class="asset-copy"><small>RESEARCH</small><b>${title}</b><p>${owned?'Funded':formatMoney(price)}</p></div><button class="btn btn-quiet small" data-research="${title}" data-research-price="${price}" ${owned?'disabled':''}>Fund</button></article>`}).join('')}</div></section>`;
 }
 
 function memberCard(m) {
@@ -536,6 +637,8 @@ function familyPanel(f, s) {
         <div class="profile-line"><span>Network</span><b>${f.connections}</b></div>
         <div class="profile-line"><span>Privacy</span><b>${f.privacy} / 100</b></div>
         <div class="profile-line"><span>Daily inflow</span><b>${formatMoney(f.dailyIncome)}</b></div>
+        <div class="profile-line"><span>Character</span><b>${s.gender === 'woman' ? 'Girl' : 'Boy'}</b></div>
+        <div class="profile-line"><span>Career</span><b>${s.career}</b></div>
         <div class="profile-line"><span>Household clothing</span><b>${f.id === 'average' ? 'High street & hand-me-downs' : f.id === 'rich' ? 'Designer, quietly worn' : 'Bespoke & couture'}</b></div>
       </div>
     </section>

@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Heirloom — An Estate Life</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b171a'/%3E%3Cpath d='M18 48V17h6v12h16V17h6v31h-6V35H24v13z' fill='%23d8b274'/%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-CpTkftJ0.js"></script>
+    <script type="module" crossorigin src="./assets/index-B-v5GqPB.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-0kYg9Fed.css">
   </head>
   <body>
@@ -43,6 +43,17 @@
             <p class="select-lede">Three fortunes. Three homes. One life to make your own.</p>
 
             <div id="family-picker" class="family-picker" role="list"></div>
+
+            <div class="character-setup" aria-label="Character and career setup">
+              <label>Character
+                <select id="gender-select"><option value="woman">Girl</option><option value="man">Boy</option></select>
+              </label>
+              <label>Career
+                <select id="career-select">
+                  <option>Entrepreneur</option><option>Law</option><option>Politics</option><option>Finance</option><option>Technology</option><option>Medicine</option><option>Arts</option>
+                </select>
+              </label>
+            </div>
 
             <div class="select-actions">
               <button id="enter-btn" class="btn btn-gold">Enter this life <span class="btn-arrow">→</span></button>
@@ -136,6 +147,12 @@
           <button class="dock-item" data-view="ledger">
             <span class="dock-icon" data-icon="book"></span><span>Ledger</span>
           </button>
+          <button class="dock-item" data-view="shopping"><span class="dock-icon" data-icon="diamond"></span><span>Shop</span></button>
+          <button class="dock-item" data-view="wardrobe"><span class="dock-icon" data-icon="users"></span><span>Wardrobe</span></button>
+          <button class="dock-item" data-view="employees"><span class="dock-icon" data-icon="users"></span><span>Staff</span></button>
+          <button class="dock-item" data-view="fleet"><span class="dock-icon" data-icon="plane"></span><span>Fleet</span></button>
+          <button class="dock-item" data-view="manufacturing"><span class="dock-icon" data-icon="gear"></span><span>Make</span></button>
+          <button class="dock-item" data-view="science"><span class="dock-icon" data-icon="star"></span><span>Science</span></button>
         </nav>
       </div>
 
